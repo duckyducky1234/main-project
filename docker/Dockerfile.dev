@@ -1,0 +1,29 @@
+# =============================================================================
+# Bank Predict - Development Dockerfile
+# =============================================================================
+# Full development environment with all tools
+
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    git \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy and install requirements
+COPY requirements.txt .
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt
+
+# Copy application code
+COPY . .
+
+# Set Python path
+ENV PYTHONPATH=/app:$PYTHONPATH
+
+# Default command
+CMD ["python", "-m", "scripts.cli", "--help"]

@@ -1,0 +1,25 @@
+# =============================================================================
+# PATHS CONFIGURATION
+# =============================================================================
+# Tất cả đường dẫn tương đối từ project root
+
+data:
+  raw: "data/raw"
+  interim: "data/interim"
+  processed: "data/processed"
+
+  # Specific files
+  train: "data/raw/train.csv"
+  test: "data/raw/test.csv"
+
+reports:
+  qc: "reports/qc"
+  eval: "reports/eval"
+
+models:
+  base: "saved_models"
+  # Pattern: saved_models/run_YYYYMMDD_HHMM/
+  # Files: pipeline.pkl, model.pkl, meta.json
+
+outputs:
+  submissions: "outputs"

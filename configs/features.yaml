@@ -1,0 +1,208 @@
+# =============================================================================
+# FEATURE ENGINEERING CONFIGURATION
+# =============================================================================
+
+# =============================================================================
+# TARGET TRANSFORM
+# =============================================================================
+# Options: null, "log1p", "sqrt", "signed_log1p"
+# IMPORTANT: Nếu dùng transform, phải inverse khi tính RMSE
+target_transform: null
+
+# =============================================================================
+# SIGNED NUMERIC TRANSFORM
+# =============================================================================
+# Transform cho balance columns có thể âm
+# Options: null, "signed_log1p"
+signed_transform: "signed_log1p"
+
+# =============================================================================
+# DATA QUALITY FIXES (A→E)
+# =============================================================================
+data_fixes:
+  enabled: true
+  
+  # A) Min > Max Balance - Multi-Layer Imputation System
+  min_max_imputation:
+    enabled: true
+    # Use new multi-layer system
+    use_multi_layer: true
+    
+    # Column pairs to impute
+    pairs:
+      - min_col: "Min_CurrentAccount_Balance"
+        max_col: "Max_CurrentAccount_Balance"
+        avg_col: "Avg_CurrentAccount_Balance"
+        name: "CurrentAccount"
+      - min_col: "Min_TermDeposit_Balance"
+        max_col: "Max_TermDeposit_Balance"
+        avg_col: "Avg_TermDeposit_Balance"
+        name: "TermDeposit"
+      - min_col: "Min_Loan_Balance"
+        max_col: "Max_Loan_Balance"
+        avg_col: "Avg_Loan_Balance"
+        name: "Loan"
+    
+    # Methods to use (all enabled by default)
+    methods:
+      - rule_based
+      - quantile_matching
+      - clustering
+      - regression
+    
+    # Method selection strategy
+    # Options: best_per_segment, weighted_ensemble, voting
+    selector_mode: best_per_segment
+    
+    # Segmentation configuration
+    segment:
+      avg_bins: 10
+      min_segment_size: 50
+      # groupby_categoricals: []  # Optional
+    
+    # Clustering configuration
+    clustering:
+      k: 20
+      features:
+        - Avg_CurrentAccount_Balance
+        - Avg_TermDeposit_Balance
+        - Avg_Loan_Balance
+        - Age
+        - Tenure
+    
+    # Regression configuration
+    regression:
+      model: ridge  # ridge, huber, gbr
+      features:
+        - Age
+        - Tenure
+        - Avg_Trans_no_month
+        - No_CurrentAccount
+        - No_TermDeposit
+        - No_Loan
+    
+    # Business constraints
+    constraints:
+      enforce_min_le_max: true
+      enforce_min_le_avg_le_max: false
+      non_negative: false
+      max_upper_bound: null
+    
+  # B) Tenure > Age - 18 Fix
+  tenure_fix:
+    enabled: true
+    age_col: "Age"
+    tenure_col: "Tenure"
+    min_banking_age: 18
+    
+  # C) Zombie Account (No_Account = 0 but Balance != 0)
+  zombie_account:
+    enabled: true
+    pairs:
+      - no_col: "No_CurrentAccount"
+        balance_col: "Avg_CurrentAccount_Balance"
+        name: "CurrentAccount"
+      - no_col: "No_TermDeposit"
+        balance_col: "Avg_TermDeposit_Balance"
+        name: "TermDeposit"
+      - no_col: "No_Loan"
+        balance_col: "Avg_Loan_Balance"
+        name: "Loan"
+        
+  # D) Staff Binary
+  staff_fix:
+    enabled: true
+    col: "Staff"
+    
+  # E) Outlier Flags
+  outlier_flags:
+    enabled: true
+    method: "iqr"  # iqr, mad
+    threshold: 3.0
+    cols:
+      - "Avg_Trans_Amount"
+      - "Avg_CurrentAccount_Balance"
+      - "Max_CurrentAccount_Balance"
+      - "Min_CurrentAccount_Balance"
+      - "Avg_TermDeposit_Balance"
+      - "Max_TermDeposit_Balance"
+      - "Min_TermDeposit_Balance"
+      - "Avg_Loan_Balance"
+      - "Max_Loan_Balance"
+      - "Min_Loan_Balance"
+
+# =============================================================================
+# ENGINEERED FEATURES
+# =============================================================================
+engineered:
+  # Deposit features
+  deposit:
+    - name: "Total_Deposit"
+      formula: "Avg_CurrentAccount_Balance + Avg_TermDeposit_Balance"
+    - name: "Net_Position"
+      formula: "Total_Deposit - Avg_Loan_Balance"
+    - name: "Debt_Ratio"
+      formula: "Avg_Loan_Balance / (Total_Deposit + 1)"
+
+  # Range features (volatility indicators)
+  range:
+    - name: "Range_CurrentAccount"
+      formula: "Max_CurrentAccount_Balance - Min_CurrentAccount_Balance"
+    - name: "Range_TermDeposit"
+      formula: "Max_TermDeposit_Balance - Min_TermDeposit_Balance"
+    - name: "Range_Loan"
+      formula: "Max_Loan_Balance - Min_Loan_Balance"
+
+  # Stability features
+  stability:
+    - name: "Stability_CurrentAccount"
+      formula: "Min_CurrentAccount_Balance / (Max_CurrentAccount_Balance + 1)"
+    - name: "Stability_TermDeposit"
+      formula: "Min_TermDeposit_Balance / (Max_TermDeposit_Balance + 1)"
+
+  # Ratio features
+  ratio:
+    - name: "Avg_Deposit_per_Account"
+      formula: "Avg_CurrentAccount_Balance / (No_CurrentAccount + 1)"
+    - name: "Loan_per_LoanAccount"
+      formula: "Avg_Loan_Balance / (No_Loan + 1)"
+    - name: "Cards_Total"
+      formula: "No_CC + No_DC"
+
+  # Activity features
+  activity:
+    - name: "Activity_per_Tenure"
+      formula: "No_Activity_Name / (Tenure + 1)"
+    - name: "TxnTypes_per_Activity"
+      formula: "Type_Transactions / (No_Activity_Name + 1)"
+
+# =============================================================================
+# ENCODING
+# =============================================================================
+encoding:
+  # Options: "label", "onehot", "target"
+  categorical_strategy: "label"
+  
+  # Handle unknown categories in inference
+  handle_unknown: "use_encoded_value"
+  unknown_value: -1
+
+# =============================================================================
+# SCALING
+# =============================================================================
+scaling:
+  # Options: "standard", "robust", "minmax", null
+  strategy: "robust"
+  
+  # Columns to exclude from scaling
+  exclude: []
+
+# =============================================================================
+# IMPUTATION
+# =============================================================================
+imputation:
+  # Numeric: "median", "mean", "zero"
+  numeric_strategy: "median"
+  
+  # Categorical: "mode", "missing"
+  categorical_strategy: "missing"

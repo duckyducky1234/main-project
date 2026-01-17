@@ -1,0 +1,29 @@
+# =============================================================================
+# Bank Predict - Production Dockerfile
+# =============================================================================
+# Optimized for competition submission
+
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Install minimal dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy and install requirements
+COPY requirements-prod.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY docker/inference.py predict.py
+COPY src/ src/
+COPY saved_models/ saved_models/
+COPY configs/ configs/
+
+# Environment variables for inference paths
+ENV INPUT_PATH=/data/input
+ENV OUTPUT_PATH=/data/output
+
+# Run inference
+ENTRYPOINT ["python", "predict.py"]

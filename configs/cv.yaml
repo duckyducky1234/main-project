@@ -1,0 +1,54 @@
+# =============================================================================
+# CROSS-VALIDATION CONFIGURATION
+# =============================================================================
+
+# =============================================================================
+# CV STRATEGY
+# =============================================================================
+# Options: "kfold", "stratified_kfold", "group_kfold"
+strategy: "kfold"
+
+# Number of folds
+n_splits: 5
+
+# Shuffle before splitting
+shuffle: true
+
+# =============================================================================
+# STRATIFICATION (for stratified_kfold)
+# =============================================================================
+# Number of bins to create from continuous target
+stratify_bins: 5
+
+# =============================================================================
+# GROUP COLUMN (for group_kfold)
+# =============================================================================
+group_column: null
+
+# =============================================================================
+# OOF PREDICTIONS
+# =============================================================================
+oof:
+  # Save out-of-fold predictions
+  save: true
+  
+  # Path pattern (relative to run folder)
+  filename: "oof_predictions.csv"
+
+# =============================================================================
+# EVALUATION
+# =============================================================================
+evaluation:
+  # Primary metric for selection
+  primary_metric: "rmse"
+  
+  # Additional metrics to track
+  metrics:
+    - "rmse"
+    - "mae"
+    - "r2"
+    - "mape"
+  
+  # RMSE calculation scale
+  # CRITICAL: If target_transform is used, inverse before RMSE
+  rmse_scale: "original"
