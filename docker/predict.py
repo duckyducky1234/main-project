@@ -1,5 +1,6 @@
 import os
 import pandas as pd
+import numpy as np
 import joblib
 import sys
 from src.preprocessing import preprocess_data
@@ -102,7 +103,7 @@ def preprocess_input(df):
 
 def make_predictions(model, X):
     """
-    Make predictions using the loaded model.
+    Make predictions using the loaded multi-segment ensemble model.
     
     ✅ MODIFIABLE:
     - Change prediction logic (ensemble, averaging, etc.)
@@ -110,19 +111,57 @@ def make_predictions(model, X):
     - Apply business rules/constraints
     
     Args:
-        model: The loaded model
+        model: The loaded model dict containing main_models, weights, segment_models
         X: Preprocessed features
         
     Returns:
         predictions: Array of predictions
     """
-    print(f"  - Predicting...")
-    predictions = model.predict(X)
+    print(f"  - Predicting with multi-segment ensemble...")
     
-    # ✅ You can add post-processing here
-    # Example: predictions = np.clip(predictions, 0, None)  # Ensure non-negative
+    # Extract model components
+    main_models = model['main_models']
+    weights = model['weights']
+    segment_models = model['segment_models']
+    thresholds = model['segment_thresholds']
+    blend_ratio = model.get('blend_ratio', {'base': 0.6, 'segment': 0.4})
     
-    return predictions
+    # Get predictions from main models
+    lgbm_pred = np.expm1(main_models['lgbm'].predict(X))
+    xgb_pred = np.expm1(main_models['xgb'].predict(X))
+    cat_pred = np.expm1(main_models['cat'].predict(X))
+    
+    # Weighted ensemble
+    base_ensemble = weights[0] * lgbm_pred + weights[1] * xgb_pred + weights[2] * cat_pred
+    base_ensemble = np.clip(base_ensemble, 0, 1e12)
+    
+    # Apply segment-specific blending
+    p50 = thresholds['p50']
+    p85 = thresholds['p85']
+    
+    final_pred = base_ensemble.copy()
+    
+    for name, seg_model in segment_models.items():
+        seg_pred = np.expm1(seg_model.predict(X))
+        seg_pred = np.clip(seg_pred, 0, 1e12)
+        
+        if name == 'low':
+            mask = base_ensemble <= p50
+        elif name == 'mid':
+            mask = (base_ensemble > p50) & (base_ensemble <= p85)
+        else:  # high
+            mask = base_ensemble > p85
+        
+        # Blend using saved ratio
+        final_pred[mask] = (
+            blend_ratio['base'] * base_ensemble[mask] + 
+            blend_ratio['segment'] * seg_pred[mask]
+        )
+    
+    # Ensure non-negative predictions
+    final_pred = np.clip(final_pred, 0, None)
+    
+    return final_pred
 
 
 # ============================================================
